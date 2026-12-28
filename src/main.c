@@ -12,36 +12,41 @@
   path array inside fm
   */
 
+void init_file_collection(fc_t *collection)
+{
+    collection->fm=NULL;
+    collection->count=0;
+    collection->capacity=0;
+}
 
+void free_file_collection(fc_t *collection)
+{
+    if(collection->fm==NULL)
+        return;
+    for(size_t i=0;i<collection->count;i++)
+    {
+        free(collection->fm[i].path);
+    }
+    free(collection->fm);
+    collection->fm = NULL;
+    collection->count = 0;
+    collection->capacity = 0;
+}
 
-
-int scan_directory(const char* dir_path)
+int scan_directory(const char* dir_path,fc_t *ptr_fc)
 {
     DIR *ptr_dir=opendir(dir_path);
 
     if(ptr_dir==NULL)
     {
         perror("opening directory failed");
-        return -1;
+        return SCAN_FATAL;
     }
     struct stat metadata;
     int scan_flag=0;
     int no_of_char_snprintf;
     int lstat_flag=0;
     
-    //array of file metadatas
-    size_t capacity=128;
-    size_t count=0;
-    struct file_metadata* fm=(struct file_metadata*)malloc(capacity*sizeof(struct file_metadata));
-    if (fm == NULL)
-    {
-        perror("malloc failed");
-        closedir(ptr_dir);
-        return -1;    //no metadata stored so scanner completely fails
-    }
-    
-   
-
     struct dirent *next_entry;
     while(1)
     {
@@ -52,7 +57,7 @@ int scan_directory(const char* dir_path)
             if(errno!=0)
             {
                 perror("readdir failed");
-                scan_flag=-1;     //next read entry may succeed so continue but indicate that there was an issue in scanning
+                scan_flag=SCAN_PARTIAL;     //next read entry may succeed so continue but indicate that there was an issue in scanning
             }
             break;
         }
@@ -65,13 +70,9 @@ int scan_directory(const char* dir_path)
             if(inner_dir_path==NULL)
             {
                 perror("memory allocation failed");
-                for(int i=0;i<count;i++)
-                {
-                    free(fm[i].path);
-                }
-                free(fm);
+                
                 closedir(ptr_dir);
-                return -1;
+                return SCAN_FATAL;
             }
             else
             {
@@ -82,7 +83,7 @@ int scan_directory(const char* dir_path)
             {
                 printf("\nfile path too long.");
                 free(inner_dir_path);
-                scan_flag=-1; //this file name is too long so indicate issue but continue because next file name may be fine
+                scan_flag=SCAN_PARTIAL; //this file name is too long so indicate issue but continue because next file name may be fine
             }
             else
             {
@@ -92,8 +93,8 @@ int scan_directory(const char* dir_path)
                     //nested directory further recursion
                     if(S_ISDIR(metadata.st_mode))
                     {
-                        if(scan_directory(inner_dir_path)==-1)
-                            scan_flag=-1;
+                        if(scan_directory(inner_dir_path,ptr_fc)==-1)
+                        scan_flag=SCAN_PARTIAL;
 
 
                     }
@@ -101,48 +102,48 @@ int scan_directory(const char* dir_path)
                     //file encountered so extract its metadata
                     else if(S_ISREG(metadata.st_mode))
                     {
-                        if(count==capacity)
+                        if(ptr_fc->count==ptr_fc->capacity)
                         {
-                            size_t newcapacity=capacity*2;
-                            struct file_metadata* temp=(struct file_metadata*)realloc(fm,newcapacity*sizeof(struct file_metadata));
+                            size_t newcapacity;
+                            if(ptr_fc->capacity==0)
+                                newcapacity=128;
+                            else
+                                newcapacity=ptr_fc->capacity*2;
+                            struct file_metadata* temp=(struct file_metadata*)realloc(ptr_fc->fm,newcapacity*sizeof(struct file_metadata));
                             if(temp==NULL)
                             {
                                 perror("realloc failed");
                                 
                                 free(inner_dir_path);
                                 //realloc failure indicates memory can no longer be allocated so scanning should stop
-                                for(int i=0;i<count;i++)
-                                {
-                                    free(fm[i].path);
-                                }
-                                free(fm);
+                                
                                 closedir(ptr_dir);
-                                return -1;
+                                return SCAN_FATAL;
                             }
                             else
                             {
-                                capacity=newcapacity;
-                                fm=temp;
+                                ptr_fc->capacity=newcapacity;
+                                ptr_fc->fm=temp;
                             }
                         }
                         printf("\n%s",inner_dir_path);
                         printf("\nextracting metadata");
-                        fm[count].size=metadata.st_size;
-                        fm[count].mode=metadata.st_mode;
-                        fm[count].dev=metadata.st_dev;
-                        fm[count].modified=metadata.st_mtime;
-                        fm[count].ino=metadata.st_ino;
-                        fm[count].path=malloc(strlen(inner_dir_path) + 1);
-                        if (fm[count].path == NULL)
+                        ptr_fc->fm[ptr_fc->count].size=metadata.st_size;
+                        ptr_fc->fm[ptr_fc->count].mode=metadata.st_mode;
+                        ptr_fc->fm[ptr_fc->count].dev=metadata.st_dev;
+                        ptr_fc->fm[ptr_fc->count].modified=metadata.st_mtime;
+                        ptr_fc->fm[ptr_fc->count].ino=metadata.st_ino;
+                        ptr_fc->fm[ptr_fc->count].path=malloc(strlen(inner_dir_path) + 1);
+                        if (ptr_fc->fm[ptr_fc->count].path == NULL)
                         {
                             perror("path allocation failed");
-                            scan_flag=-1;   //indicate issue and continue
+                            scan_flag=SCAN_PARTIAL;   //indicate issue and continue
                             
                         }
                         else
                         {
-                            strcpy(fm[count].path, inner_dir_path);
-                            count++;
+                            strcpy(ptr_fc->fm[ptr_fc->count].path, inner_dir_path);
+                            ptr_fc->count++;
                         }
                     }
                 }
@@ -150,7 +151,7 @@ int scan_directory(const char* dir_path)
                 else
                 {
                     perror("lstat failed");
-                    scan_flag=-1;
+                    scan_flag=SCAN_PARTIAL;
                 }
                 free(inner_dir_path);
             }
@@ -159,8 +160,6 @@ int scan_directory(const char* dir_path)
 
         }
     }
-    
-
     closedir(ptr_dir);
     return scan_flag;
 }
@@ -168,11 +167,14 @@ int scan_directory(const char* dir_path)
 //------------------------------TEST------------------------------------------------------------------------------
 int main(void)
 {
-    
-    int f=scan_directory("test_data");
+    fc_t file_collection;
+    init_file_collection(&file_collection);
+    int f=scan_directory("test_data",&file_collection);
     if (f == -1)
-    printf("\nScanning encountered errors.\n");
+        printf("\nScanning encountered errors.\n");
+    else if(f==1)
+        printf("\nScanning encountered issues.\n");
     else
-    printf("\nScanning completed successfully.\n");
-    
+        printf("\nscanning completed successfully");
+    free_file_collection(&file_collection);
 }
