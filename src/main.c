@@ -21,16 +21,17 @@ void init_file_collection(fc_t *collection)
 
 void free_file_collection(fc_t *collection)
 {
-    if(collection->fm==NULL)
-        return;
-    for(size_t i=0;i<collection->count;i++)
+    if(collection->fm!=NULL)
     {
-        free(collection->fm[i].path);
+        for(size_t i=0;i<collection->count;i++)
+        {
+            free(collection->fm[i].path);
+        }
+        free(collection->fm);
+        collection->fm = NULL;
+        collection->count = 0;
+        collection->capacity = 0;
     }
-    free(collection->fm);
-    collection->fm = NULL;
-    collection->count = 0;
-    collection->capacity = 0;
 }
 
 int scan_directory(const char* dir_path,fc_t *ptr_fc)
@@ -43,7 +44,7 @@ int scan_directory(const char* dir_path,fc_t *ptr_fc)
         return SCAN_FATAL;
     }
     struct stat metadata;
-    int scan_flag=0;
+    int scan_flag=SCAN_SUCCESS;
     int no_of_char_snprintf;
     int lstat_flag=0;
     
@@ -57,7 +58,7 @@ int scan_directory(const char* dir_path,fc_t *ptr_fc)
             if(errno!=0)
             {
                 perror("readdir failed");
-                scan_flag=SCAN_PARTIAL;     //next read entry may succeed so continue but indicate that there was an issue in scanning
+                scan_flag=SCAN_PARTIAL;     
             }
             break;
         }
@@ -93,12 +94,21 @@ int scan_directory(const char* dir_path,fc_t *ptr_fc)
                     //nested directory further recursion
                     if(S_ISDIR(metadata.st_mode))
                     {
-                        if(scan_directory(inner_dir_path,ptr_fc)==-1)
-                        scan_flag=SCAN_PARTIAL;
+                        scan_status child_status =scan_directory(inner_dir_path, ptr_fc);
 
+                        if (child_status == SCAN_FATAL)
+                        {
+                            free(inner_dir_path);
+                            closedir(ptr_dir);
+                            return SCAN_FATAL;
+                        }
 
+                        if (child_status == SCAN_PARTIAL)
+                        {
+                            scan_flag = SCAN_PARTIAL;
+                        }
+                        
                     }
-
                     //file encountered so extract its metadata
                     else if(S_ISREG(metadata.st_mode))
                     {
@@ -155,12 +165,15 @@ int scan_directory(const char* dir_path,fc_t *ptr_fc)
                 }
                 free(inner_dir_path);
             }
-
-
-
         }
     }
     closedir(ptr_dir);
+    if (closedir(ptr_dir)==-1)
+    {
+        perror("closedir failed");
+        if (scan_flag==SCAN_SUCCESS)
+            scan_flag=SCAN_PARTIAL;
+    }
     return scan_flag;
 }
 
