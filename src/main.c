@@ -144,9 +144,6 @@ int scan_directory(const char* dir_path)
                             strcpy(fm[count].path, inner_dir_path);
                             count++;
                         }
-                        
-                        
-
                     }
                 }
             
@@ -162,11 +159,7 @@ int scan_directory(const char* dir_path)
 
         }
     }
-    for(int i=0;i<count;i++)
-    {
-        free(fm[i].path);
-    }
-    free(fm);
+    
 
     closedir(ptr_dir);
     return scan_flag;
