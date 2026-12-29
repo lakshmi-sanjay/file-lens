@@ -28,10 +28,10 @@ void free_file_collection(fc_t *collection)
             free(collection->fm[i].path);
         }
         free(collection->fm);
-        collection->fm = NULL;
-        collection->count = 0;
-        collection->capacity = 0;
     }
+    collection->fm=NULL;
+    collection->count=0;
+    collection->capacity=0;
 }
 
 int scan_directory(const char* dir_path,fc_t *ptr_fc)
@@ -147,7 +147,10 @@ int scan_directory(const char* dir_path,fc_t *ptr_fc)
                         if (ptr_fc->fm[ptr_fc->count].path == NULL)
                         {
                             perror("path allocation failed");
-                            scan_flag=SCAN_PARTIAL;   //indicate issue and continue
+                            free(inner_dir_path);
+                            closedir(ptr_dir);
+                            return SCAN_FATAL;
+
                             
                         }
                         else
@@ -167,7 +170,7 @@ int scan_directory(const char* dir_path,fc_t *ptr_fc)
             }
         }
     }
-    closedir(ptr_dir);
+    
     if (closedir(ptr_dir)==-1)
     {
         perror("closedir failed");
@@ -178,16 +181,21 @@ int scan_directory(const char* dir_path,fc_t *ptr_fc)
 }
 
 //------------------------------TEST------------------------------------------------------------------------------
+
+
+
 int main(void)
 {
     fc_t file_collection;
     init_file_collection(&file_collection);
-    int f=scan_directory("test_data",&file_collection);
-    if (f == -1)
-        printf("\nScanning encountered errors.\n");
-    else if(f==1)
-        printf("\nScanning encountered issues.\n");
+    scan_status result = scan_directory("test_data", &file_collection);
+    printf("\nFiles collected: %zu\n", file_collection.count);
+    if (result == SCAN_PARTIAL)
+        printf("Scan completed with some issues.\n");
+    else if (result == SCAN_SUCCESS)
+        printf("Scan completed successfully.\n");
     else
-        printf("\nscanning completed successfully");
+        printf("Scan failed.\n");
     free_file_collection(&file_collection);
+    return result == SCAN_FATAL ? EXIT_FAILURE : EXIT_SUCCESS;
 }
