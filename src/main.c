@@ -182,13 +182,12 @@ int scan_directory(const char* dir_path,fc_t *ptr_fc)
 
 //------------------------------TEST------------------------------------------------------------------------------
 
-
-
+//run large_dir_test in terminal
 int main(void)
 {
     fc_t file_collection;
     init_file_collection(&file_collection);
-    scan_status result = scan_directory("test_data", &file_collection);
+    scan_status result = scan_directory("test_data_large", &file_collection);
     printf("\nFiles collected: %zu\n", file_collection.count);
     if (result == SCAN_PARTIAL)
         printf("Scan completed with some issues.\n");

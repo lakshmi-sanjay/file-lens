@@ -1,0 +1,65 @@
+#run in root terminal
+
+'''
+python3 - <<'PY'
+from pathlib import Path
+import os
+
+root = Path("test_data_large")
+root.mkdir(exist_ok=True)
+
+for d in range(12):
+    for p in range(8):
+        project = root / f"department_{d}" / f"project_{p}"
+        project.mkdir(parents=True, exist_ok=True)
+
+        for f in range(20):
+            path = project / f"file_{f}.txt"
+            path.write_text(f"Department {d}, project {p}, file {f}\n")
+
+# Additional nested directories
+deep = root / "deep" / "level_1" / "level_2" / "level_3" / "level_4"
+deep.mkdir(parents=True, exist_ok=True)
+
+for i in range(10):
+    (deep / f"deep_file_{i}.txt").write_text(f"Deep file {i}\n")
+
+# Empty files
+(root / "empty_file.txt").touch()
+(root / "department_0" / "empty_file_2.txt").touch()
+
+# Hidden files
+(root / ".hidden_file").write_text("Hidden file")
+(root / "department_1" / ".secret.txt").write_text("Another hidden file")
+
+# Filename edge cases
+(root / "file with spaces.txt").write_text("Spaces in filename")
+(root / "special_!@#$%^&().txt").write_text("Special characters")
+
+# Empty directories
+(root / "empty_directory").mkdir()
+(root / "department_5" / "empty_project").mkdir()
+
+# Symlinks (should not be followed by your scanner)
+try:
+    (root / "link_to_department").symlink_to(
+        root / "department_0", target_is_directory=True
+    )
+    (root / "self_link").symlink_to(root, target_is_directory=True)
+except OSError as e:
+    print("Symlink creation issue:", e)
+
+# Count expected regular files, excluding symlinks
+expected = sum(
+    1 for current, dirs, files in os.walk(root, followlinks=False)
+    for filename in files
+    if not (Path(current) / filename).is_symlink()
+)
+
+print(f"Test directory created: {root}")
+print(f"Expected regular file count: {expected}")
+print(f"Expected directory count: {sum(len(dirs) for _, dirs, _ in os.walk(root))}")
+PY
+
+'''
+#gcc -Wall -Wextra -Wpedantic -g src/main.c -o filelens
