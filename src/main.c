@@ -143,6 +143,7 @@ int scan_directory(const char* dir_path,fc_t *ptr_fc)
                         ptr_fc->fm[ptr_fc->count].dev=metadata.st_dev;
                         ptr_fc->fm[ptr_fc->count].modified=metadata.st_mtime;
                         ptr_fc->fm[ptr_fc->count].ino=metadata.st_ino;
+                        ptr_fc->fm[ptr_fc->count].no_links=metadata.st_nlink;
                         ptr_fc->fm[ptr_fc->count].path=malloc(strlen(inner_dir_path) + 1);
                         if (ptr_fc->fm[ptr_fc->count].path == NULL)
                         {
