@@ -7,8 +7,9 @@
 #include <errno.h>
 #include "file_metadata.h"
 /*dynamically allocated blocks
+these should be freed properly
   ptr_dir
-  fm filemetdata array
+  fm(filemetdata array)
   inner_directory_path
   path array inside fm
   */
