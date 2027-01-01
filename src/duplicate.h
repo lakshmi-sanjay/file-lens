@@ -40,7 +40,6 @@ typedef struct same_size same_size_t;
 //intermediate hash table structure(separate chaining)
 struct node
 {
-    
     size_t grpno;
     identity_t key;
     struct node* next;
@@ -63,7 +62,7 @@ typedef struct hash_table_identity hti_t;
 
 
 void detect_duplicates(fc_t* collection);
-void group_by_identity(fc_t *collection);
+int group_by_identity(fc_t *collection,identity_collection_t* ptr_ic);
 void hash_verify(fc_t* collection);
 
 #endif
