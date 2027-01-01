@@ -99,7 +99,15 @@ static int insert_hash(identity_collection_t* ptr_ic,size_t fmi,identity_t id,ht
 
 
 //--------------------------------------------------------------------------------------------------------------------------------------------
-
+int init_identity_collection(identity_collection_t* ptr_ic,size_t capacity)
+{
+    ptr_ic->i=calloc(capacity,sizeof(same_identity_t) );
+    if(ptr_ic->i==NULL)
+        return -1;
+    ptr_ic->count_i=0;
+    ptr_ic->capacity_i=capacity;
+    return 0;
+}
 identity_t* create_identity(struct file_metadata fm)
 {
     identity_t* id=malloc(sizeof(identity_t));
@@ -134,4 +142,27 @@ int add_identitygrp(identity_collection_t* ptr_ic,identity_t id,size_t fmi)
     ptr_ic->i[ptr_ic->count_i++]=*i;
     free(i);
     return 0;
+}
+int group_by_identity(fc_t *ptr_fc)
+{
+    identity_collection_t ic;
+    hti_t ht;
+    if(init_identity_collection(&ic,INITIAL_GROUP_CAPACITY)==-1)
+            return -1;
+    if(init_hashtable(&ht,INITIAL_HASH_CAPACITY)==-1)
+    {
+        free_ic(&ic);
+        return -1;
+    }
+    for(int i=0;i<ptr_fc->count;i++)
+    {
+        identity_t *id=create_identity(ptr_fc->fm[i]);
+        if(id==NULL)
+            return -1;
+        if(insert_hash(&ic,i,*id,&ht)==-1)
+            return -1;
+        return 0;
+    }
+
+
 }
